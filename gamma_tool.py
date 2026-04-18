@@ -2,8 +2,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 import numpy as np
 from PIL import Image, ImageTk
-import matplotlib
-matplotlib.use('TkAgg')
+import matplotlib.pyplot as plt
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
 import math
@@ -26,6 +25,7 @@ class GammaCurveTool:
         self.root = root
         self.root.title("Gamma曲线调节工具")
         self.root.geometry("1200x800")
+        self.root.minsize(1000, 700)
         
         self.original_image = None
         self.current_image = None
@@ -53,35 +53,48 @@ class GammaCurveTool:
         self.update_lut()
     
     def setup_ui(self):
+        self.root.columnconfigure(0, weight=1)
+        self.root.rowconfigure(0, weight=1)
+        self.root.rowconfigure(1, weight=0)
+        
         self.main_frame = ttk.Frame(self.root, padding=10)
-        self.main_frame.pack(fill=tk.BOTH, expand=True)
+        self.main_frame.grid(row=0, column=0, sticky="nsew")
         
-        self.left_frame = ttk.Frame(self.main_frame)
-        self.left_frame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 10))
+        self.main_frame.columnconfigure(0, weight=1)
+        self.main_frame.columnconfigure(1, weight=1)
+        self.main_frame.rowconfigure(0, weight=1)
         
-        self.right_frame = ttk.Frame(self.main_frame)
-        self.right_frame.pack(side=tk.RIGHT, fill=tk.BOTH, expand=True)
+        self.left_frame = ttk.Frame(self.main_frame, padding=5)
+        self.left_frame.grid(row=0, column=0, sticky="nsew", padx=(0, 5))
+        
+        self.right_frame = ttk.Frame(self.main_frame, padding=5)
+        self.right_frame.grid(row=0, column=1, sticky="nsew", padx=(5, 0))
+        
+        self.left_frame.columnconfigure(0, weight=1)
+        self.left_frame.rowconfigure(1, weight=1)
+        self.right_frame.columnconfigure(0, weight=1)
+        self.right_frame.rowconfigure(0, weight=1)
         
         self.setup_curve_panel()
         self.setup_image_panel()
         self.setup_control_panel()
     
     def setup_curve_panel(self):
-        self.curve_frame = ttk.LabelFrame(self.left_frame, text="Gamma曲线", padding=10)
-        self.curve_frame.pack(fill=tk.BOTH, expand=True)
-        
-        self.channel_frame = ttk.Frame(self.curve_frame)
-        self.channel_frame.pack(fill=tk.X, pady=(0, 10))
+        self.channel_frame = ttk.LabelFrame(self.left_frame, text="通道选择", padding=10)
+        self.channel_frame.grid(row=0, column=0, sticky="ew", pady=(0, 5))
         
         self.channel_var = tk.StringVar(value='R')
         ttk.Radiobutton(self.channel_frame, text="红色 (R)", variable=self.channel_var, 
-                       value='R', command=self.switch_channel).pack(side=tk.LEFT, padx=5)
+                       value='R', command=self.switch_channel).pack(side=tk.LEFT, padx=10)
         ttk.Radiobutton(self.channel_frame, text="绿色 (G)", variable=self.channel_var, 
-                       value='G', command=self.switch_channel).pack(side=tk.LEFT, padx=5)
+                       value='G', command=self.switch_channel).pack(side=tk.LEFT, padx=10)
         ttk.Radiobutton(self.channel_frame, text="蓝色 (B)", variable=self.channel_var, 
-                       value='B', command=self.switch_channel).pack(side=tk.LEFT, padx=5)
+                       value='B', command=self.switch_channel).pack(side=tk.LEFT, padx=10)
         
-        self.fig = Figure(figsize=(6, 6), dpi=100)
+        self.curve_frame = ttk.LabelFrame(self.left_frame, text="Gamma曲线", padding=10)
+        self.curve_frame.grid(row=1, column=0, sticky="nsew")
+        
+        self.fig = Figure(figsize=(5, 5), dpi=100)
         self.ax = self.fig.add_subplot(111)
         self.canvas = FigureCanvasTkAgg(self.fig, master=self.curve_frame)
         self.canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
@@ -94,36 +107,39 @@ class GammaCurveTool:
     
     def setup_image_panel(self):
         self.image_frame = ttk.LabelFrame(self.right_frame, text="图像显示", padding=10)
-        self.image_frame.pack(fill=tk.BOTH, expand=True)
+        self.image_frame.grid(row=0, column=0, sticky="nsew")
+        
+        self.image_frame.columnconfigure(0, weight=1)
+        self.image_frame.rowconfigure(0, weight=1)
         
         self.image_canvas = tk.Canvas(self.image_frame, bg='gray', width=400, height=400)
-        self.image_canvas.pack(fill=tk.BOTH, expand=True)
+        self.image_canvas.grid(row=0, column=0, sticky="nsew")
         
-        self.image_label = ttk.Label(self.image_frame, text="未加载图像")
-        self.image_label.pack(pady=5)
+        self.image_label = ttk.Label(self.image_frame, text="未加载图像", font=("Arial", 10))
+        self.image_label.grid(row=1, column=0, pady=5)
     
     def setup_control_panel(self):
-        self.control_frame = ttk.Frame(self.root, padding=10)
-        self.control_frame.pack(fill=tk.X, side=tk.BOTTOM)
+        self.control_frame = ttk.LabelFrame(self.root, text="控制面板", padding=10)
+        self.control_frame.grid(row=1, column=0, sticky="ew", padx=10, pady=(0, 10))
         
         self.point_frame = ttk.Frame(self.control_frame)
-        self.point_frame.pack(side=tk.LEFT, padx=5)
+        self.point_frame.pack(side=tk.LEFT, padx=20)
         
-        ttk.Label(self.point_frame, text="中间控制点数量:").pack(side=tk.LEFT)
+        ttk.Label(self.point_frame, text="中间控制点数量:", font=("Arial", 10)).pack(side=tk.LEFT)
         self.point_count_var = tk.IntVar(value=2)
         self.point_spin = ttk.Spinbox(self.point_frame, from_=0, to=20, width=5, 
-                                        textvariable=self.point_count_var)
+                                        textvariable=self.point_count_var, font=("Arial", 10))
         self.point_spin.pack(side=tk.LEFT, padx=5)
-        ttk.Button(self.point_frame, text="Set", command=self.set_control_points).pack(side=tk.LEFT, padx=5)
+        ttk.Button(self.point_frame, text="设置", command=self.set_control_points).pack(side=tk.LEFT, padx=10)
         
         self.btn_frame = ttk.Frame(self.control_frame)
-        self.btn_frame.pack(side=tk.RIGHT, padx=5)
+        self.btn_frame.pack(side=tk.RIGHT, padx=20)
         
-        ttk.Button(self.btn_frame, text="加载图像", command=self.load_image).pack(side=tk.LEFT, padx=5)
-        ttk.Button(self.btn_frame, text="应用", command=self.apply_adjustment).pack(side=tk.LEFT, padx=5)
-        ttk.Button(self.btn_frame, text="还原", command=self.reset_image).pack(side=tk.LEFT, padx=5)
-        ttk.Button(self.btn_frame, text="保存", command=self.save_lut).pack(side=tk.LEFT, padx=5)
-        ttk.Button(self.btn_frame, text="载入", command=self.load_lut).pack(side=tk.LEFT, padx=5)
+        ttk.Button(self.btn_frame, text="加载图像", command=self.load_image, width=10).pack(side=tk.LEFT, padx=5)
+        ttk.Button(self.btn_frame, text="应用", command=self.apply_adjustment, width=10).pack(side=tk.LEFT, padx=5)
+        ttk.Button(self.btn_frame, text="还原", command=self.reset_image, width=10).pack(side=tk.LEFT, padx=5)
+        ttk.Button(self.btn_frame, text="保存", command=self.save_lut, width=10).pack(side=tk.LEFT, padx=5)
+        ttk.Button(self.btn_frame, text="载入", command=self.load_lut, width=10).pack(side=tk.LEFT, padx=5)
     
     def set_control_points(self):
         try:
@@ -213,11 +229,11 @@ class GammaCurveTool:
         
         self.ax.set_xlim(-5, 260)
         self.ax.set_ylim(-5, 260)
-        self.ax.set_xlabel('输入像素值')
-        self.ax.set_ylabel('输出像素值')
+        self.ax.set_xlabel('输入像素值', fontsize=10)
+        self.ax.set_ylabel('输出像素值', fontsize=10)
         
         channel_names = {'R': '红色', 'G': '绿色', 'B': '蓝色'}
-        self.ax.set_title(f'{channel_names[self.current_channel]}通道Gamma曲线')
+        self.ax.set_title(f'{channel_names[self.current_channel]}通道Gamma曲线', fontsize=12)
         
         self.ax.plot([0, 255], [0, 255], 'k--', alpha=0.3, label='线性曲线')
         
@@ -234,7 +250,7 @@ class GammaCurveTool:
                     
                     x_coords = [p[0] for p in points]
                     y_coords = [p[1] for p in points]
-                    self.ax.scatter(x_coords, y_coords, c=colors[channel], s=50, zorder=5)
+                    self.ax.scatter(x_coords, y_coords, c=colors[channel], s=60, zorder=5, edgecolors='black')
                     
                     for i, (x, y) in enumerate(points):
                         if i == 0 or i == len(points) - 1:
@@ -246,7 +262,7 @@ class GammaCurveTool:
             except Exception as e:
                 print(f"Error plotting curve: {e}")
         
-        self.ax.legend(loc='upper left')
+        self.ax.legend(loc='upper left', fontsize=9)
         self.ax.grid(True, alpha=0.3)
         
         self.canvas.draw()
@@ -257,7 +273,7 @@ class GammaCurveTool:
     
     def find_nearby_point(self, event):
         points = self.control_points[self.current_channel]
-        threshold = 10
+        threshold = 15
         
         for i, (x, y) in enumerate(points):
             if i == 0 or i == len(points) - 1:
