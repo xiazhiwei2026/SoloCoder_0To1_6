@@ -24,7 +24,7 @@ def comb(n, k):
 class GammaCurveTool:
     def __init__(self, root):
         self.root = root
-        self.root.title("Gamma Curve Adjustment Tool")
+        self.root.title("Gamma曲线调节工具")
         self.root.geometry("1200x800")
         
         self.original_image = None
@@ -67,18 +67,18 @@ class GammaCurveTool:
         self.setup_control_panel()
     
     def setup_curve_panel(self):
-        self.curve_frame = ttk.LabelFrame(self.left_frame, text="Gamma Curve", padding=10)
+        self.curve_frame = ttk.LabelFrame(self.left_frame, text="Gamma曲线", padding=10)
         self.curve_frame.pack(fill=tk.BOTH, expand=True)
         
         self.channel_frame = ttk.Frame(self.curve_frame)
         self.channel_frame.pack(fill=tk.X, pady=(0, 10))
         
         self.channel_var = tk.StringVar(value='R')
-        ttk.Radiobutton(self.channel_frame, text="Red (R)", variable=self.channel_var, 
+        ttk.Radiobutton(self.channel_frame, text="红色 (R)", variable=self.channel_var, 
                        value='R', command=self.switch_channel).pack(side=tk.LEFT, padx=5)
-        ttk.Radiobutton(self.channel_frame, text="Green (G)", variable=self.channel_var, 
+        ttk.Radiobutton(self.channel_frame, text="绿色 (G)", variable=self.channel_var, 
                        value='G', command=self.switch_channel).pack(side=tk.LEFT, padx=5)
-        ttk.Radiobutton(self.channel_frame, text="Blue (B)", variable=self.channel_var, 
+        ttk.Radiobutton(self.channel_frame, text="蓝色 (B)", variable=self.channel_var, 
                        value='B', command=self.switch_channel).pack(side=tk.LEFT, padx=5)
         
         self.fig = Figure(figsize=(6, 6), dpi=100)
@@ -93,13 +93,13 @@ class GammaCurveTool:
         self.update_curve_plot()
     
     def setup_image_panel(self):
-        self.image_frame = ttk.LabelFrame(self.right_frame, text="Image Display", padding=10)
+        self.image_frame = ttk.LabelFrame(self.right_frame, text="图像显示", padding=10)
         self.image_frame.pack(fill=tk.BOTH, expand=True)
         
         self.image_canvas = tk.Canvas(self.image_frame, bg='gray', width=400, height=400)
         self.image_canvas.pack(fill=tk.BOTH, expand=True)
         
-        self.image_label = ttk.Label(self.image_frame, text="No image loaded")
+        self.image_label = ttk.Label(self.image_frame, text="未加载图像")
         self.image_label.pack(pady=5)
     
     def setup_control_panel(self):
@@ -109,7 +109,7 @@ class GammaCurveTool:
         self.point_frame = ttk.Frame(self.control_frame)
         self.point_frame.pack(side=tk.LEFT, padx=5)
         
-        ttk.Label(self.point_frame, text="Middle Control Points:").pack(side=tk.LEFT)
+        ttk.Label(self.point_frame, text="中间控制点数量:").pack(side=tk.LEFT)
         self.point_count_var = tk.IntVar(value=2)
         self.point_spin = ttk.Spinbox(self.point_frame, from_=0, to=20, width=5, 
                                         textvariable=self.point_count_var)
@@ -119,28 +119,28 @@ class GammaCurveTool:
         self.btn_frame = ttk.Frame(self.control_frame)
         self.btn_frame.pack(side=tk.RIGHT, padx=5)
         
-        ttk.Button(self.btn_frame, text="Load Image", command=self.load_image).pack(side=tk.LEFT, padx=5)
-        ttk.Button(self.btn_frame, text="Apply", command=self.apply_adjustment).pack(side=tk.LEFT, padx=5)
-        ttk.Button(self.btn_frame, text="Reset", command=self.reset_image).pack(side=tk.LEFT, padx=5)
-        ttk.Button(self.btn_frame, text="Save LUT", command=self.save_lut).pack(side=tk.LEFT, padx=5)
-        ttk.Button(self.btn_frame, text="Load LUT", command=self.load_lut).pack(side=tk.LEFT, padx=5)
+        ttk.Button(self.btn_frame, text="加载图像", command=self.load_image).pack(side=tk.LEFT, padx=5)
+        ttk.Button(self.btn_frame, text="应用", command=self.apply_adjustment).pack(side=tk.LEFT, padx=5)
+        ttk.Button(self.btn_frame, text="还原", command=self.reset_image).pack(side=tk.LEFT, padx=5)
+        ttk.Button(self.btn_frame, text="保存", command=self.save_lut).pack(side=tk.LEFT, padx=5)
+        ttk.Button(self.btn_frame, text="载入", command=self.load_lut).pack(side=tk.LEFT, padx=5)
     
     def set_control_points(self):
         try:
             num_points = self.point_count_var.get()
         except tk.TclError:
-            messagebox.showerror("Error", "Please enter a valid number of control points")
+            messagebox.showerror("错误", "请输入有效的控制点数量")
             return
         
         if num_points < 0 or num_points > 20:
-            messagebox.showerror("Error", "Number of control points must be between 0 and 20")
+            messagebox.showerror("错误", "控制点数量必须在0到20之间")
             return
         
         if num_points != self.num_control_points:
             result = messagebox.askyesno(
-                "Confirm Change",
-                f"Changing control points from {self.num_control_points} to {num_points}.\n"
-                f"This will reset all curves to linear. Continue?"
+                "确认更改",
+                f"将控制点数量从 {self.num_control_points} 更改为 {num_points}。\n"
+                f"这将重置所有曲线为线性。是否继续？"
             )
             if not result:
                 self.point_count_var.set(self.num_control_points)
@@ -160,7 +160,7 @@ class GammaCurveTool:
         
         self.update_lut()
         self.update_curve_plot()
-        messagebox.showinfo("Success", f"Control points set to {num_points}")
+        messagebox.showinfo("成功", f"控制点数量已设置为 {num_points}")
     
     def bezier_curve(self, points):
         if len(points) < 2:
@@ -213,11 +213,13 @@ class GammaCurveTool:
         
         self.ax.set_xlim(-5, 260)
         self.ax.set_ylim(-5, 260)
-        self.ax.set_xlabel('Input Pixel Value')
-        self.ax.set_ylabel('Output Pixel Value')
-        self.ax.set_title(f'{self.current_channel} Channel Gamma Curve')
+        self.ax.set_xlabel('输入像素值')
+        self.ax.set_ylabel('输出像素值')
         
-        self.ax.plot([0, 255], [0, 255], 'k--', alpha=0.3, label='Linear')
+        channel_names = {'R': '红色', 'G': '绿色', 'B': '蓝色'}
+        self.ax.set_title(f'{channel_names[self.current_channel]}通道Gamma曲线')
+        
+        self.ax.plot([0, 255], [0, 255], 'k--', alpha=0.3, label='线性曲线')
         
         colors = {'R': 'red', 'G': 'green', 'B': 'blue'}
         for channel in ['R', 'G', 'B']:
@@ -228,7 +230,7 @@ class GammaCurveTool:
             try:
                 curve_x, curve_y = self.bezier_curve(points)
                 if channel == self.current_channel:
-                    self.ax.plot(curve_x, curve_y, colors[channel], linewidth=2, label=f'{channel} Channel')
+                    self.ax.plot(curve_x, curve_y, colors[channel], linewidth=2, label=f'{channel_names[channel]}通道')
                     
                     x_coords = [p[0] for p in points]
                     y_coords = [p[1] for p in points]
@@ -305,8 +307,8 @@ class GammaCurveTool:
     
     def load_image(self):
         file_path = filedialog.askopenfilename(
-            title="Select Image",
-            filetypes=[("Image Files", "*.png *.jpg *.jpeg *.bmp *.gif *.tiff"), ("All Files", "*.*")]
+            title="选择图像",
+            filetypes=[("图像文件", "*.png *.jpg *.jpeg *.bmp *.gif *.tiff"), ("所有文件", "*.*")]
         )
         
         if file_path:
@@ -314,9 +316,10 @@ class GammaCurveTool:
                 self.original_image = Image.open(file_path).convert('RGB')
                 self.current_image = self.original_image.copy()
                 self.display_image(self.current_image)
-                self.image_label.config(text=f"Image loaded: {file_path.split('/')[-1]}")
+                filename = file_path.split('/')[-1] if '/' in file_path else file_path.split('\\')[-1]
+                self.image_label.config(text=f"已加载图像: {filename}")
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to load image: {e}")
+                messagebox.showerror("错误", f"加载图像失败: {e}")
     
     def display_image(self, image):
         if image is None:
@@ -348,7 +351,7 @@ class GammaCurveTool:
     
     def apply_adjustment(self):
         if self.original_image is None:
-            messagebox.showwarning("Warning", "No image loaded!")
+            messagebox.showwarning("警告", "未加载图像！")
             return
         
         try:
@@ -362,24 +365,24 @@ class GammaCurveTool:
             self.current_image = Image.fromarray(adjusted_array.astype(np.uint8))
             
             self.display_image(self.current_image)
-            self.image_label.config(text="Adjustment applied")
+            self.image_label.config(text="已应用调整")
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to apply adjustment: {e}")
+            messagebox.showerror("错误", f"应用调整失败: {e}")
     
     def reset_image(self):
         if self.original_image is None:
-            messagebox.showwarning("Warning", "No image loaded!")
+            messagebox.showwarning("警告", "未加载图像！")
             return
         
         self.current_image = self.original_image.copy()
         self.display_image(self.current_image)
-        self.image_label.config(text="Image reset to original")
+        self.image_label.config(text="已恢复原始图像")
     
     def save_lut(self):
         file_path = filedialog.asksaveasfilename(
-            title="Save LUT",
+            title="保存LUT",
             defaultextension=".txt",
-            filetypes=[("Text Files", "*.txt"), ("All Files", "*.*")]
+            filetypes=[("文本文件", "*.txt"), ("所有文件", "*.*")]
         )
         
         if file_path:
@@ -389,14 +392,14 @@ class GammaCurveTool:
                     for i in range(256):
                         f.write(f"{self.lut['R'][i]} {self.lut['G'][i]} {self.lut['B'][i]}\n")
                 
-                messagebox.showinfo("Success", f"LUT saved to: {file_path}")
+                messagebox.showinfo("成功", f"LUT已保存到: {file_path}")
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to save LUT: {e}")
+                messagebox.showerror("错误", f"保存LUT失败: {e}")
     
     def load_lut(self):
         file_path = filedialog.askopenfilename(
-            title="Load LUT",
-            filetypes=[("Text Files", "*.txt"), ("All Files", "*.*")]
+            title="载入LUT",
+            filetypes=[("文本文件", "*.txt"), ("所有文件", "*.*")]
         )
         
         if file_path:
@@ -404,7 +407,7 @@ class GammaCurveTool:
                 lut_data = np.loadtxt(file_path, skiprows=1)
                 
                 if lut_data.shape != (256, 3):
-                    messagebox.showerror("Error", "Invalid LUT format. Expected 256x3 values.")
+                    messagebox.showerror("错误", "无效的LUT格式。期望256x3个值。")
                     return
                 
                 for i, channel in enumerate(['R', 'G', 'B']):
@@ -422,11 +425,12 @@ class GammaCurveTool:
                     self.control_points[channel] = points
                 
                 self.update_curve_plot()
-                self.image_label.config(text=f"LUT loaded: {file_path.split('/')[-1]}")
-                messagebox.showinfo("Success", "LUT loaded successfully!")
+                filename = file_path.split('/')[-1] if '/' in file_path else file_path.split('\\')[-1]
+                self.image_label.config(text=f"已载入LUT: {filename}")
+                messagebox.showinfo("成功", "LUT载入成功！")
                 
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to load LUT: {e}")
+                messagebox.showerror("错误", f"载入LUT失败: {e}")
 
 
 def main():
