@@ -112,8 +112,9 @@ class GammaCurveTool:
         ttk.Label(self.point_frame, text="Middle Control Points:").pack(side=tk.LEFT)
         self.point_count_var = tk.IntVar(value=2)
         self.point_spin = ttk.Spinbox(self.point_frame, from_=0, to=20, width=5, 
-                                        textvariable=self.point_count_var, command=self.set_control_points)
+                                        textvariable=self.point_count_var)
         self.point_spin.pack(side=tk.LEFT, padx=5)
+        ttk.Button(self.point_frame, text="Set", command=self.set_control_points).pack(side=tk.LEFT, padx=5)
         
         self.btn_frame = ttk.Frame(self.control_frame)
         self.btn_frame.pack(side=tk.RIGHT, padx=5)
@@ -125,20 +126,41 @@ class GammaCurveTool:
         ttk.Button(self.btn_frame, text="Load LUT", command=self.load_lut).pack(side=tk.LEFT, padx=5)
     
     def set_control_points(self):
-        num_points = self.point_count_var.get()
+        try:
+            num_points = self.point_count_var.get()
+        except tk.TclError:
+            messagebox.showerror("Error", "Please enter a valid number of control points")
+            return
+        
+        if num_points < 0 or num_points > 20:
+            messagebox.showerror("Error", "Number of control points must be between 0 and 20")
+            return
+        
+        if num_points != self.num_control_points:
+            result = messagebox.askyesno(
+                "Confirm Change",
+                f"Changing control points from {self.num_control_points} to {num_points}.\n"
+                f"This will reset all curves to linear. Continue?"
+            )
+            if not result:
+                self.point_count_var.set(self.num_control_points)
+                return
+        
         self.num_control_points = num_points
         
         for channel in ['R', 'G', 'B']:
             points = [(0, 0)]
-            step = 255 / (num_points + 1)
-            for i in range(1, num_points + 1):
-                val = int(step * i)
-                points.append((val, val))
+            if num_points > 0:
+                step = 255 / (num_points + 1)
+                for i in range(1, num_points + 1):
+                    val = int(step * i)
+                    points.append((val, val))
             points.append((255, 255))
             self.control_points[channel] = points
         
         self.update_lut()
         self.update_curve_plot()
+        messagebox.showinfo("Success", f"Control points set to {num_points}")
     
     def bezier_curve(self, points):
         if len(points) < 2:
@@ -311,7 +333,10 @@ class GammaCurveTool:
         new_width = int(img_width * ratio)
         new_height = int(img_height * ratio)
         
-        resized_image = image.resize((new_width, new_height), Image.Resampling.LANCZOS)
+        try:
+            resized_image = image.resize((new_width, new_height), Image.Resampling.LANCZOS)
+        except AttributeError:
+            resized_image = image.resize((new_width, new_height), Image.LANCZOS)
         
         self.image_tk = ImageTk.PhotoImage(resized_image)
         
