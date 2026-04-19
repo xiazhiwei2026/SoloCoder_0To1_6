@@ -65,6 +65,8 @@ class GammaCurveTool:
         self.num_control_points = 2
         self.current_channel = 'R'
         
+        self.MIN_POINT_SPACING = 10
+        
         self.control_points = {
             'R': [(0, 0), (85, 85), (170, 170), (255, 255)],
             'G': [(0, 0), (85, 85), (170, 170), (255, 255)],
@@ -183,6 +185,11 @@ class GammaCurveTool:
             messagebox.showerror("错误", "控制点数量必须在0到20之间")
             return
         
+        max_possible = (255 - 0) // self.MIN_POINT_SPACING - 1
+        if num_points > max_possible:
+            messagebox.showerror("错误", f"控制点数量过多，最大为 {max_possible}")
+            return
+        
         if num_points != self.num_control_points:
             result = messagebox.askyesno(
                 "确认更改",
@@ -198,10 +205,12 @@ class GammaCurveTool:
         for channel in ['R', 'G', 'B']:
             points = [(0, 0)]
             if num_points > 0:
-                step = 255 / (num_points + 1)
+                total_spacing = 255
+                num_intervals = num_points + 1
+                step = total_spacing / num_intervals
                 for i in range(1, num_points + 1):
-                    val = int(step * i)
-                    points.append((val, val))
+                    x = int(step * i)
+                    points.append((x, x))
             points.append((255, 255))
             self.control_points[channel] = points
         
@@ -209,62 +218,80 @@ class GammaCurveTool:
         self.update_curve_plot()
         messagebox.showinfo("成功", f"控制点数量已设置为 {num_points}")
     
-    def catmull_rom_spline(self, points, num_samples=256):
+    def _validate_points(self, points):
+        x_coords = [p[0] for p in points]
+        for i in range(len(x_coords) - 1):
+            if x_coords[i + 1] - x_coords[i] < self.MIN_POINT_SPACING:
+                return False
+        return True
+    
+    def linear_interpolation(self, points):
         if len(points) < 2:
             return np.array([]), np.array([])
         
         x = np.array([p[0] for p in points], dtype=float)
         y = np.array([p[1] for p in points], dtype=float)
         
-        n = len(points)
+        x_interp = np.arange(0, 256, dtype=float)
+        y_interp = np.interp(x_interp, x, y)
         
-        if n == 2:
-            t = np.linspace(0, 1, num_samples)
-            curve_x = x[0] + (x[1] - x[0]) * t
-            curve_y = y[0] + (y[1] - y[0]) * t
-            return curve_x, curve_y
+        return x_interp, y_interp
+    
+    def cubic_interpolation(self, points):
+        if len(points) < 2:
+            return np.array([]), np.array([])
         
-        curve_x = []
-        curve_y = []
+        if len(points) == 2:
+            return self.linear_interpolation(points)
         
-        for i in range(n - 1):
-            p0_idx = max(0, i - 1)
-            p1_idx = i
-            p2_idx = min(i + 1, n - 1)
-            p3_idx = min(i + 2, n - 1)
+        x = np.array([p[0] for p in points], dtype=float)
+        y = np.array([p[1] for p in points], dtype=float)
+        
+        x_interp = np.arange(0, 256, dtype=float)
+        y_interp = np.zeros_like(x_interp)
+        
+        for i in range(len(x) - 1):
+            x0, x1 = x[i], x[i + 1]
+            y0, y1 = y[i], y[i + 1]
             
-            p0 = np.array([x[p0_idx], y[p0_idx]])
-            p1 = np.array([x[p1_idx], y[p1_idx]])
-            p2 = np.array([x[p2_idx], y[p2_idx]])
-            p3 = np.array([x[p3_idx], y[p3_idx]])
+            if x1 == x0:
+                continue
             
-            segment_samples = max(2, int(num_samples / (n - 1)))
-            t = np.linspace(0, 1, segment_samples)
+            m0 = 0.0
+            m1 = 0.0
             
-            for ti in t:
-                t2 = ti * ti
-                t3 = t2 * ti
-                
-                v0 = (p2 - p0) * 0.5
-                v1 = (p3 - p1) * 0.5
-                
-                a = 2 * p1 - 2 * p2 + v0 + v1
-                b = -3 * p1 + 3 * p2 - 2 * v0 - v1
-                c = v0
-                d = p1
-                
-                point = a * t3 + b * t2 + c * ti + d
-                curve_x.append(point[0])
-                curve_y.append(point[1])
+            if i > 0:
+                x_prev, y_prev = x[i - 1], y[i - 1]
+                dx_prev = x0 - x_prev
+                if dx_prev > 0:
+                    m0 = (y1 - y_prev) / (x1 - x_prev) * 0.5
+            else:
+                m0 = (y1 - y0) / (x1 - x0)
+            
+            if i < len(x) - 2:
+                x_next, y_next = x[i + 2], y[i + 2]
+                dx_next = x_next - x1
+                if dx_next > 0:
+                    m1 = (y_next - y0) / (x_next - x0) * 0.5
+            else:
+                m1 = (y1 - y0) / (x1 - x0)
+            
+            mask = (x_interp >= x0) & (x_interp <= x1)
+            t = (x_interp[mask] - x0) / (x1 - x0)
+            
+            t2 = t * t
+            t3 = t2 * t
+            
+            h00 = 2 * t3 - 3 * t2 + 1
+            h10 = t3 - 2 * t2 + t
+            h01 = -2 * t3 + 3 * t2
+            h11 = t3 - t2
+            
+            y_interp[mask] = h00 * y0 + h10 * (x1 - x0) * m0 + h01 * y1 + h11 * (x1 - x0) * m1
         
-        curve_x = np.array(curve_x)
-        curve_y = np.array(curve_y)
+        y_interp = np.clip(y_interp, 0, 255)
         
-        sort_indices = np.argsort(curve_x)
-        curve_x = curve_x[sort_indices]
-        curve_y = curve_y[sort_indices]
-        
-        return curve_x, curve_y
+        return x_interp, y_interp
     
     def update_lut(self):
         for channel in ['R', 'G', 'B']:
@@ -274,18 +301,10 @@ class GammaCurveTool:
                 continue
             
             try:
-                curve_x, curve_y = self.catmull_rom_spline(points, num_samples=512)
+                curve_x, curve_y = self.cubic_interpolation(points)
                 if len(curve_x) > 0 and len(curve_y) > 0:
-                    x_sorted, indices = np.unique(curve_x, return_index=True)
-                    y_sorted = curve_y[indices]
-                    
-                    if len(x_sorted) >= 2:
-                        x_interp = np.arange(256)
-                        y_interp = np.interp(x_interp, x_sorted, y_sorted)
-                        y_interp = np.clip(y_interp, 0, 255)
-                        self.lut[channel] = y_interp.astype(np.uint8)
-                    else:
-                        self.lut[channel] = np.arange(256, dtype=np.uint8)
+                    y_interp = np.clip(curve_y, 0, 255)
+                    self.lut[channel] = y_interp.astype(np.uint8)
                 else:
                     self.lut[channel] = np.arange(256, dtype=np.uint8)
             except Exception as e:
@@ -324,7 +343,7 @@ class GammaCurveTool:
                 continue
             
             try:
-                curve_x, curve_y = self.catmull_rom_spline(points, num_samples=512)
+                curve_x, curve_y = self.cubic_interpolation(points)
                 
                 if channel == self.current_channel:
                     self.ax.plot(curve_x, curve_y, colors[channel], linewidth=2, 
@@ -396,9 +415,11 @@ class GammaCurveTool:
         idx = self.selected_point
         
         if idx > 0:
-            x = max(x, points[idx - 1][0] + 1)
+            min_x = points[idx - 1][0] + self.MIN_POINT_SPACING
+            x = max(x, min_x)
         if idx < len(points) - 1:
-            x = min(x, points[idx + 1][0] - 1)
+            max_x = points[idx + 1][0] - self.MIN_POINT_SPACING
+            x = min(x, max_x)
         
         points[idx] = (x, y)
         self.update_lut()
