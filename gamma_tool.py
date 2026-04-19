@@ -2,22 +2,51 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 import numpy as np
 from PIL import Image, ImageTk
+import matplotlib
+matplotlib.use('TkAgg')
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
-import math
+from matplotlib import font_manager
+import os
+import platform
 
 
-def comb(n, k):
-    if k < 0 or k > n:
-        return 0
-    if k == 0 or k == n:
-        return 1
-    k = min(k, n - k)
-    result = 1
-    for i in range(k):
-        result = result * (n - i) // (i + 1)
-    return result
+def set_chinese_font():
+    system = platform.system()
+    font_paths = {
+        'Windows': [
+            'C:/Windows/Fonts/msyh.ttc',
+            'C:/Windows/Fonts/simhei.ttf',
+            'C:/Windows/Fonts/simsun.ttc',
+        ],
+        'Darwin': [
+            '/System/Library/Fonts/PingFang.ttc',
+            '/System/Library/Fonts/STHeiti Light.ttc',
+        ],
+        'Linux': [
+            '/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf',
+            '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
+        ]
+    }
+    
+    font_prop = None
+    for font_path in font_paths.get(system, []):
+        if os.path.exists(font_path):
+            try:
+                font_prop = font_manager.FontProperties(fname=font_path)
+                break
+            except:
+                continue
+    
+    if font_prop:
+        plt.rcParams['font.family'] = font_prop.get_name()
+        plt.rcParams['axes.unicode_minus'] = False
+        return font_prop
+    else:
+        plt.rcParams['font.sans-serif'] = ['SimHei', 'Microsoft YaHei', 'Arial Unicode MS']
+        plt.rcParams['axes.unicode_minus'] = False
+        return None
 
 
 class GammaCurveTool:
@@ -26,6 +55,8 @@ class GammaCurveTool:
         self.root.title("Gamma曲线调节工具")
         self.root.geometry("1200x800")
         self.root.minsize(1000, 700)
+        
+        self.font_prop = set_chinese_font()
         
         self.original_image = None
         self.current_image = None
@@ -178,23 +209,60 @@ class GammaCurveTool:
         self.update_curve_plot()
         messagebox.showinfo("成功", f"控制点数量已设置为 {num_points}")
     
-    def bezier_curve(self, points):
+    def catmull_rom_spline(self, points, num_samples=256):
         if len(points) < 2:
             return np.array([]), np.array([])
         
-        x = np.array([p[0] for p in points])
-        y = np.array([p[1] for p in points])
+        x = np.array([p[0] for p in points], dtype=float)
+        y = np.array([p[1] for p in points], dtype=float)
         
-        n = len(points) - 1
-        t = np.linspace(0, 1, 256)
+        n = len(points)
         
-        curve_x = np.zeros_like(t)
-        curve_y = np.zeros_like(t)
+        if n == 2:
+            t = np.linspace(0, 1, num_samples)
+            curve_x = x[0] + (x[1] - x[0]) * t
+            curve_y = y[0] + (y[1] - y[0]) * t
+            return curve_x, curve_y
         
-        for i in range(n + 1):
-            bernstein = comb(n, i) * (t ** i) * ((1 - t) ** (n - i))
-            curve_x += x[i] * bernstein
-            curve_y += y[i] * bernstein
+        curve_x = []
+        curve_y = []
+        
+        for i in range(n - 1):
+            p0_idx = max(0, i - 1)
+            p1_idx = i
+            p2_idx = min(i + 1, n - 1)
+            p3_idx = min(i + 2, n - 1)
+            
+            p0 = np.array([x[p0_idx], y[p0_idx]])
+            p1 = np.array([x[p1_idx], y[p1_idx]])
+            p2 = np.array([x[p2_idx], y[p2_idx]])
+            p3 = np.array([x[p3_idx], y[p3_idx]])
+            
+            segment_samples = max(2, int(num_samples / (n - 1)))
+            t = np.linspace(0, 1, segment_samples)
+            
+            for ti in t:
+                t2 = ti * ti
+                t3 = t2 * ti
+                
+                v0 = (p2 - p0) * 0.5
+                v1 = (p3 - p1) * 0.5
+                
+                a = 2 * p1 - 2 * p2 + v0 + v1
+                b = -3 * p1 + 3 * p2 - 2 * v0 - v1
+                c = v0
+                d = p1
+                
+                point = a * t3 + b * t2 + c * ti + d
+                curve_x.append(point[0])
+                curve_y.append(point[1])
+        
+        curve_x = np.array(curve_x)
+        curve_y = np.array(curve_y)
+        
+        sort_indices = np.argsort(curve_x)
+        curve_x = curve_x[sort_indices]
+        curve_y = curve_y[sort_indices]
         
         return curve_x, curve_y
     
@@ -206,7 +274,7 @@ class GammaCurveTool:
                 continue
             
             try:
-                curve_x, curve_y = self.bezier_curve(points)
+                curve_x, curve_y = self.catmull_rom_spline(points, num_samples=512)
                 if len(curve_x) > 0 and len(curve_y) > 0:
                     x_sorted, indices = np.unique(curve_x, return_index=True)
                     y_sorted = curve_y[indices]
@@ -229,40 +297,55 @@ class GammaCurveTool:
         
         self.ax.set_xlim(-5, 260)
         self.ax.set_ylim(-5, 260)
-        self.ax.set_xlabel('输入像素值', fontsize=10)
-        self.ax.set_ylabel('输出像素值', fontsize=10)
         
-        channel_names = {'R': '红色', 'G': '绿色', 'B': '蓝色'}
-        self.ax.set_title(f'{channel_names[self.current_channel]}通道Gamma曲线', fontsize=12)
+        if self.font_prop:
+            self.ax.set_xlabel('输入像素值', fontproperties=self.font_prop, fontsize=10)
+            self.ax.set_ylabel('输出像素值', fontproperties=self.font_prop, fontsize=10)
+            
+            channel_names = {'R': '红色', 'G': '绿色', 'B': '蓝色'}
+            self.ax.set_title(f'{channel_names[self.current_channel]}通道Gamma曲线', 
+                             fontproperties=self.font_prop, fontsize=12)
+        else:
+            self.ax.set_xlabel('Input Pixel Value', fontsize=10)
+            self.ax.set_ylabel('Output Pixel Value', fontsize=10)
+            self.ax.set_title(f'{self.current_channel} Channel Gamma Curve', fontsize=12)
         
-        self.ax.plot([0, 255], [0, 255], 'k--', alpha=0.3, label='线性曲线')
+        if self.font_prop:
+            self.ax.plot([0, 255], [0, 255], 'k--', alpha=0.3, label='线性曲线')
+        else:
+            self.ax.plot([0, 255], [0, 255], 'k--', alpha=0.3, label='Linear')
         
         colors = {'R': 'red', 'G': 'green', 'B': 'blue'}
+        channel_names = {'R': '红色', 'G': '绿色', 'B': '蓝色'}
+        
         for channel in ['R', 'G', 'B']:
             points = self.control_points[channel]
             if len(points) < 2:
                 continue
             
             try:
-                curve_x, curve_y = self.bezier_curve(points)
+                curve_x, curve_y = self.catmull_rom_spline(points, num_samples=512)
+                
                 if channel == self.current_channel:
-                    self.ax.plot(curve_x, curve_y, colors[channel], linewidth=2, label=f'{channel_names[channel]}通道')
+                    self.ax.plot(curve_x, curve_y, colors[channel], linewidth=2, 
+                                label=f'{channel_names[channel]}通道' if self.font_prop else f'{channel} Channel')
                     
                     x_coords = [p[0] for p in points]
                     y_coords = [p[1] for p in points]
                     self.ax.scatter(x_coords, y_coords, c=colors[channel], s=60, zorder=5, edgecolors='black')
                     
                     for i, (x, y) in enumerate(points):
-                        if i == 0 or i == len(points) - 1:
-                            self.ax.annotate(f'({x}, {y})', (x + 8, y + 8), fontsize=8)
-                        else:
-                            self.ax.annotate(f'({x}, {y})', (x + 8, y + 8), fontsize=8)
+                        self.ax.annotate(f'({x}, {y})', (x + 8, y + 8), fontsize=8)
                 else:
                     self.ax.plot(curve_x, curve_y, colors[channel], linewidth=1, alpha=0.3)
             except Exception as e:
                 print(f"Error plotting curve: {e}")
         
-        self.ax.legend(loc='upper left', fontsize=9)
+        if self.font_prop:
+            self.ax.legend(loc='upper left', prop=self.font_prop, fontsize=9)
+        else:
+            self.ax.legend(loc='upper left', fontsize=9)
+        
         self.ax.grid(True, alpha=0.3)
         
         self.canvas.draw()
@@ -429,7 +512,7 @@ class GammaCurveTool:
                 for i, channel in enumerate(['R', 'G', 'B']):
                     self.lut[channel] = np.clip(lut_data[:, i].astype(np.uint8), 0, 255)
                     
-                    points = [(0, self.lut[channel][0])]
+                    points = [(0, int(self.lut[channel][0]))]
                     num_middle = self.num_control_points
                     if num_middle > 0:
                         step = 255 / (num_middle + 1)
@@ -437,7 +520,7 @@ class GammaCurveTool:
                             x = int(step * j)
                             y = int(self.lut[channel][x])
                             points.append((x, y))
-                    points.append((255, self.lut[channel][255]))
+                    points.append((255, int(self.lut[channel][255])))
                     self.control_points[channel] = points
                 
                 self.update_curve_plot()
